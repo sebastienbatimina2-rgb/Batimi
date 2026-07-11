@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Analyseur de Numéros et d'Écarts</title>
+    <style>
+        :root {
+            --bg-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+            --border-color: #cccccc;
+            --primary: #2b579a;
+            --primary-hover: #1e3f73;
+            --danger: #d9534f;
+            
+            /* Couleurs des lignes selon le nombre d'éléments */
+            --row-5: #d4edda; /* Vert */
+            --row-4: #cce5ff; /* Bleu */
+            --row-3: #ffeeba; /* Orange/Jaune */
+            --row-2: #e8daef; /* Violet */
+            --row-1: #f8d7da; /* Rose */
+            --row-0: #ffffff; /* Fond neutre */
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--primary);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        h1 { margin: 0; font-size: 24px; }
+
+        .project-selector select {
+            padding: 8px 15px;
+            font-size: 16px;
+            border-radius: 4px;
+            border: none;
+            font-weight: bold;
+        }
+
+        .nav-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-weight: 500;
+        }
+
+        button:hover { background-color: var(--primary-hover); }
+        button.danger { background-color: var(--danger); }
+
+        .view-section {
+            display: none;
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+        }
+
+        .view-section.active { display: block; }
+
+        /* Grille Tableau Principal + Entrées */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 400px 1fr;
+            gap: 20px;
+        }
+
+        .input-panel {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            height: fit-content;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        .form-group input[type="text"], .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            box-sizing: border-box;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .table-container {
+            max-height: 700px;
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        th, td {
+            border: 1px solid var(--border-color);
+            padding: 8px 12px;
+            text-align: center;
+        }
+
+        th {
+            background-color: #e9ecef;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        /* Classes dynamiques de couleurs pour le Tableau Principal */
+        .count-5 { background-color: var(--row-5) !important; color: #155724; font-weight: bold; }
+        .count-4 { background-color: var(--row-4) !important; color: #004085; font-weight: bold; }
+        .count-3 { background-color: var(--row-3) !important; color: #856404; font-weight: bold; }
+        .count-2 { background-color: var(--row-2) !important; color: #512da8; font-weight: bold; }
+        .count-1 { background-color: var(--row-1) !important; color: #721c24; font-weight: bold; }
+        .count-0 { background-color: var(--row-0) !important; }
+
+        /* Style P3 */
+        .p3-box {
+            background: #e2e3e5;
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 15px;
+            border-left: 5px solid #6c757d;
+        }
+
+        /* Spécifique pour le très grand Tableau des Écarts */
+        .large-table-container {
+            max-height: 750px;
+            overflow: auto;
+            border: 1px solid var(--border-color);
+        }
+
+        .large-table-container table {
+            width: max-content;
+        }
+
+        .large-table-container td {
+            min-width: 45px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Analyseur Statistique - Usage Personnel</h1>
+        <div class="project-selector">
+            <label for="projectSelect">Projet Actif : </label>
+            <select id="projectSelect" onchange="changeProject()"></select>
+        </div>
+    </header>
+
+    <div class="nav-buttons">
+        <button onclick="switchView('mainView')">Tableau Principal & Entrées</button>
+        <button onclick="switchView('ecartsView')">Tableau des Écarts</button>
+        <button onclick="checkP3Manual()">Vérifier le Passage P3</button>
+        <button onclick="checkRencontresEcarts()">Rencontres d'Écarts</button>
+        <button class="danger" style="margin-left: auto;" onclick="resetCurrentProject()">Réinitialiser ce Projet</button>
+    </div>
+
+    <!-- VUE PRINCIPALE -->
+    <div id="mainView" class="view-section active">
+        <div class="main-grid">
+            <div class="input-panel">
+                <h3>Saisie des données</h3>
+                <div class="form-group">
+                    <label for="singleInput">Entrée unique (Max 5 numéros séparés par des espaces ou virgules) :</label>
+                    <input type="text" id="singleInput" placeholder="Ex: 12 45 89 3 24" onkeydown="if(event.key==='Enter') addSingleInput()">
+                    <button onclick="addSingleInput()" style="margin-top: 10px; width: 100%;">Valider l'entrée</button>
+                </div>
+                <hr>
+                <div class="form-group">
+                    <label for="bulkInput">Entrée par bloc de plusieurs lignes (5 numéros séparés par des "-") :</label>
+                    <textarea id="bulkInput" rows="6" placeholder="12-45-89-3-24&#10;5-88-14-63-7..."></textarea>
+                    <button onclick="addBulkInput()" style="margin-top: 10px; width: 100%;">Valider le bloc</button>
+                </div>
+                
+                <div id="p3Status" class="p3-box">
+                    <strong>Statut P3 :</strong> Aucun historique suffisant (minimum 9 lignes requises).
+                </div>
+            </div>
+
+            <div>
+                <h3>TABLEAU PRINCIPAL (1000 lignes)</h3>
+                <div class="table-container">
+                    <table id="mainTable">
+                        <thead>
+                            <tr>
+                                <th>Ligne (Ecn)</th>
+                                <th>Col 1</th>
+                                <th>Col 2</th>
+                                <th>Col 3</th>
+                                <th>Col 4</th>
+                                <th>Col 5</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mainTableBody">
+                            <!-- Généré par JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- VUE TABLEAU DES ÉCARTS -->
+    <div id="ecartsView" class="view-section">
+        <h3>TABLEAU DES ÉCARTS (500 Lignes x 1000 Colonnes)</h3>
+        <p><small>Les 5 numéros d'une nouvelle entrée sont classés dans la colonne correspondante à leur précédente position (Ecn) dans le Tableau Principal.</small></p>
+        <div class="large-table-container">
+            <table id="ecartsTable">
+                <thead id="ecartsHead">
+                    <!-- Généré par JS -->
+                </thead>
+                <tbody id="ecartsBody">
+                    <!-- Généré par JS -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Configuration globale
+    const MAX_LIGNES_PRINCIPAL = 1000;
+    const MAX_LIGNES_ECARTS = 500;
+    const MAX_COLONNES_ECARTS = 1000;
+    const NB_PROJETS = 10;
+
+    // Structure des données pour les 10 projets
+    let projectsData = {};
+
+    // Initialisation ou chargement depuis le stockage local (LocalStorage)
+    function initStorage() {
+        let stored = localStorage.getItem('stat_projects_data');
+        if (stored) {
+            projectsData = JSON.parse(stored);
+        } else {
+            for (let i = 1; i <= NB_PROJETS; i++) {
+                projectsData[i] = {
+                    history: [], // Stocke les tableaux de 5 numéros saisis (le plus récent en premier)
+                    ecartsMatrix: Array.from({ length: MAX_LIGNES_ECARTS }, () => Array(MAX_COLONNES_ECARTS).fill("")),
+                    p3History: [], // Historique spécifique des lignes brutes entrées pour le calcul P3
+                    p3ResetCount: 0 // Compteur interne pour réinitialiser après un triplet
+                };
+            }
+            saveData();
+        }
+    }
+
+    function saveData() {
+        localStorage.setItem('stat_projects_data', JSON.stringify(projectsData));
+    }
+
+    let currentProjectId = 1;
+
+    // Initialisation de l'interface
+    window.onload = function() {
+        initStorage();
+        
+        // Remplir le sélecteur de projet
+        const select = document.getElementById('projectSelect');
+        for (let i = 1; i <= NB_PROJETS; i++) {
+            let opt = document.createElement('option');
+            opt.value = i;
+            opt.innerText = "Projet " + i;
+            select.appendChild(opt);
+        }
+        
+        buildEcartsHeader();
+        renderAll();
+    };
+
+    function changeProject() {
+        currentProjectId = parseInt(document.getElementById('projectSelect').value);
+        renderAll();
+        switchView('mainView');
+    }
+
+    function switchView(viewId) {
+        document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+        document.getElementById(viewId).classList.add('active');
+    }
+
+    // Reconstruction du header du tableau des écarts (1000 colonnes sans nom)
+    function buildEcartsHeader() {
+        const head = document.getElementById('ecartsHead');
+        head.innerHTML = "";
+        let tr = document.createElement('tr');
+        let thFirst = document.createElement('th');
+        thFirst.innerText = "Écarts";
+        tr.appendChild(thFirst);
+        
+        for (let c = 0; c < MAX_COLONNES_ECARTS; c++) {
+            let th = document.createElement('th');
+            th.innerText = ""; // Sans nom comme demandé
+            tr.appendChild(th);
+        }
+        head.appendChild(tr);
+    }
+
+    // Traitement des données entrées
+    function processNewRow(numbers) {
+        if (numbers.length === 0) return;
+        // Limiter à 5 numéros par ligne maximum
+        let rowData = numbers.slice(0, 5);
+        
+        let proj = projectsData[currentProjectId];
+
+        // 1. Trouver les anciennes positions (Ecn) de ces numéros AVANT modification
+        let positionsFound = {};
+        rowData.forEach(num => {
+            positionsFound[num] = -1; // Par défaut introuvable
+            for (let i = 0; i < proj.history.length; i++) {
+                if (proj.history[i].includes(num)) {
+                    positionsFound[num] = i + 1; // index 0 correspond à Ec1 après décalage
+                    break;
+                }
+            }
+        });
+
+        // 2. Nettoyer les lignes précédentes (Faire disparaître les numéros saisis)
+        for (let i = 0; i < proj.history.length; i++) {
+            proj.history[i] = proj.history[i].filter(num => !rowData.includes(num));
+        }
+
+        // 3. Ajouter la nouvelle ligne au début de l'historique
+        proj.history.unshift(rowData);
+
+        // Limiter le tableau principal à 1000 lignes actives
+        if (proj.history.length > MAX_LIGNES_PRINCIPAL) {
+            proj.history.pop();
+        }
+
+        // 4. Mettre à jour le tableau des Écarts
+        // Classer les 5 numéros dans les colonnes correspondantes à leur ancienne position Ecn
+        rowData.forEach(num => {
+            let oldEcart = positionsFound[num];
+            // Si le numéro existait déjà et que l'écart reste dans la limite des 1000 colonnes
+            if (oldEcart >= 1 && oldEcart <= MAX_COLONNES_ECARTS) {
+                let colIndex = oldEcart - 1; 
+                
+                // Décalage vertical vers le bas dans la matrice des écarts (de Ec499 vers Ec500...)
+                for (let r = MAX_LIGNES_ECARTS - 1; r > 0; r--) {
+                    proj.ecartsMatrix[r][colIndex] = proj.ecartsMatrix[r-1][colIndex];
+                }
+                // La ligne Ec1 (index 0) reçoit le numéro
+                proj.ecartsMatrix[0][colIndex] = num.toString();
+            }
+        });
+
+        // 5. Suivi pour la règle Passage P3 (conserve les entrées brutes)
+        proj.p3History.push(rowData);
+        
+        saveData();
+    }
+
+    // Bouton de saisie unique
+    function addSingleInput() {
+        let val = document.getElementById('singleInput').value.trim();
+        if(!val) return;
+        // Séparation par espaces ou virgules
+        let parts = val.split(/[\s,]+/).map(Number).filter(n => !isNaN(n) && n > 0);
+        if(parts.length > 0) {
+            processNewRow(parts);
+            document.getElementById('singleInput').value = "";
+            renderAll();
+        }
+    }
+
+    // Bouton de saisie par bloc
+    function addBulkInput() {
+        let val = document.getElementById('bulkInput').value.trim();
+        if(!val) return;
+        let lines = val.split('\n');
+        
+        // Traiter chaque ligne du bloc successivement
+        lines.forEach(line => {
+            let parts = line.split('-').map(Number).filter(n => !isNaN(n) && n > 0);
+            if(parts.length > 0) {
+                processNewRow(parts);
+            }
+        });
+        
+        document.getElementById('bulkInput').value = "";
+        renderAll();
+    }
+
+    // Rendu graphique complet
+    function renderAll() {
+        renderMainTable();
+        renderEcartsTable();
+        updateP3Status();
+    }
+
+    // Rendu du Tableau Principal
+    function renderMainTable() {
+        const tbody = document.getElementById('mainTableBody');
+        tbody.innerHTML = "";
+        let proj = projectsData[currentProjectId];
+
+        for (let i = 0; i < MAX_LIGNES_PRINCIPAL; i++) {
+            let tr = document.createElement('tr');
+            let tdLabel = document.createElement('td');
+            
+            // Nommage dynamique : Ecn où n représente le nombre de lignes après elle
+            tdLabel.innerText = "Ec" + i;
+            tr.appendChild(tdLabel);
+
+            let rowData = proj.history[i] || [];
+            let count = rowData.length;
+
+            // Application de la couleur selon le nombre de numéros restants
+            tr.className = "count-" + count;
+
+            // Remplissage des 5 colonnes de données
+            for (let c = 0; c < 5; c++) {
+                let td = document.createElement('td');
+                td.innerText = rowData[c] !== undefined ? rowData[c] : "";
+                tr.appendChild(td);
+            }
+
+            tbody.appendChild(tr);
+        }
+    }
+
+    // Rendu du Tableau des Écarts
+    function renderEcartsTable() {
+        const tbody = document.getElementById('ecartsBody');
+        tbody.innerHTML = "";
+        let proj = projectsData[currentProjectId];
+
+        for (let r = 0; r < MAX_LIGNES_ECARTS; r++) {
+            let tr = document.createElement('tr');
+            let tdLabel = document.createElement('td');
+            tdLabel.innerText = "Ec" + (r + 1);
+            tdLabel.style.fontWeight = "bold";
+            tdLabel.style.backgroundColor = "#e9ecef";
+            tr.appendChild(tdLabel);
+
+            for (let c = 0; c < MAX_COLONNES_ECARTS; c++) {
+                let td = document.createElement('td');
+                td.innerText = proj.ecartsMatrix[r][c] || "";
+                tr.appendChild(td);
+            }
+            tbody.appendChild(tr);
+        }
+    }
+
+    // Logique interne et affichage automatique du Passage P3
+    function updateP3Status() {
+        let proj = projectsData[currentProjectId];
+        let statusBox = document.getElementById('p3Status');
+        
+        if (proj.p3History.length < 9) {
+            statusBox.innerHTML = `<strong>Statut P3 :</strong> Historique insuffisant (${proj.p3History.length}/9 entrées requises).`;
+            return;
+        }
+
+        // Analyser les entrées depuis la dernière réinitialisation P3
+        let startIndex = proj.p3ResetCount;
+        let activeHistory = proj.p3History.slice(startIndex);
+
+        // Compter les occurrences de chaque numéro
+        let counts = {};
+        activeHistory.forEach(row => {
+            row.forEach(num => {
+                counts[num] = (counts[num] || 0) + 1;
+            });
+        });
+
+        // Vérifier s'il y a un numéro apparu 3 fois ou plus
+        let hasTriplet = Object.values(counts).some(c => c >= 3);
+
+        if (activeHistory.length >= 9 && !hasTriplet) {
+            // Trouver tous les numéros apparus exactement 2 fois
+            let doublets = Object.keys(counts).filter(num => counts[num] === 2);
+            if(doublets.length > 0) {
+                statusBox.innerHTML = `<strong>Statut P3 (Alerte après ${activeHistory.length} entrées) :</strong> Aucun numéro à 3 occurrences.<br><strong>Numéros sortis 2 fois :</strong> ${doublets.join(', ')}`;
+                statusBox.style.backgroundColor = "#ffeeba";
+                statusBox.style.borderLeftColor = "#ffc107";
+                return;
+            }
+        }
+        
+        // Si un triplet est apparu après la phase critique ou si on est dans les 9 premières lignes normales
+        if (hasTriplet) {
+            // Reprendre le processus : on déplace le pointeur de réinitialisation à la fin actuelle
+            proj.p3ResetCount = proj.p3History.length;
+            saveData();
+            statusBox.innerHTML = `<strong>Statut P3 :</strong> Un numéro est apparu 3 fois. Processus réinitialisé à zéro.`;
+            statusBox.style.backgroundColor = "#d4edda";
+            statusBox.style.borderLeftColor = "#28a745";
+        } else {
+            statusBox.innerHTML = `<strong>Statut P3 :</strong> En cours d'analyse (${activeHistory.length} entrées analysées). R.A.S.`;
+            statusBox.style.backgroundColor = "#e2e3e5";
+            statusBox.style.borderLeftColor = "#6c757d";
+        }
+    }
+
+    // BOUTON : Vérifier manuellement le Passage P3
+    function checkP3Manual() {
+        let proj = projectsData[currentProjectId];
+        let startIndex = proj.p3ResetCount;
+        let activeHistory = proj.p3History.slice(startIndex);
+        
+        let counts = {};
+        activeHistory.forEach(row => {
+            row.forEach(num => { counts[num] = (counts[num] || 0) + 1; });
+        });
+
+        let doublets = Object.keys(counts).filter(num => counts[num] === 2);
+        let triplets = Object.keys(counts).filter(num => counts[num] >= 3);
+
+        alert(`Rapport Spécifique P3 -\nEntrées depuis RAZ : ${activeHis
